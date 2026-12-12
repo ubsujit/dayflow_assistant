@@ -429,12 +429,26 @@ async def process_chat(
         },
     }
 
-    url = GEMINI_ENDPOINT.format(model=GEMINI_MODEL)
+    model_name = (os.environ.get("GEMINI_MODEL") or "").strip() or GEMINI_MODEL or "gemini-2.5-flash"
+    models_to_try = [model_name]
+    if model_name != "gemini-2.0-flash":
+        models_to_try.append("gemini-2.0-flash")
+
     try:
+        body = None
         async with httpx.AsyncClient(timeout=25.0) as client:
-            resp = await client.post(url, params={"key": effective_key}, json=payload)
-            resp.raise_for_status()
-            body = resp.json()
+            for idx, m in enumerate(models_to_try):
+                url = GEMINI_ENDPOINT.format(model=m)
+                resp = await client.post(
+                    url,
+                    headers={"x-goog-api-key": effective_key, "Content-Type": "application/json"},
+                    json=payload,
+                )
+                if resp.status_code == 404 and idx < len(models_to_try) - 1:
+                    continue
+                resp.raise_for_status()
+                body = resp.json()
+                break
 
         raw_text = (
             body.get("candidates", [{}])[0]
@@ -448,6 +462,18 @@ async def process_chat(
         executed = execute_actions(actions, db_path=db_path)
         db.add_chat_message("assistant", reply, json.dumps(executed), db_path=db_path)
         return {"reply": reply, "actions_taken": executed, "mode": "gemini"}
+    except httpx.HTTPStatusError as exc:
+        err_detail = f"HTTP {exc.response.status_code}"
+        try:
+            err_msg = exc.response.json().get("error", {}).get("message")
+            if err_msg:
+                err_detail += f": {err_msg}"
+        except Exception:
+            pass
+        reply, executed = _local_assistant_reply(message, tz_offset_minutes=tz_offset_minutes, db_path=db_path)
+        reply = f"(Gemini API fallback - {err_detail}) {reply}"
+        db.add_chat_message("assistant", reply, json.dumps(executed), db_path=db_path)
+        return {"reply": reply, "actions_taken": executed, "mode": "local-fallback"}
     except Exception as exc:
         # Graceful fallback to local engine if API key is invalid/rate-limited
         reply, executed = _local_assistant_reply(message, tz_offset_minutes=tz_offset_minutes, db_path=db_path)

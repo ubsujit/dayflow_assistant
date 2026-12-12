@@ -3,18 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DayFlow AI — Office & Personal Assistant</title>
+  <title>DayFlow AI — Next-Gen Workspace</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body>
+<body data-workspace="all">
+  <!-- Ambient spatial background layer -->
+  <div class="ambient-scene" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="canvas-grid"></div>
+  </div>
+
   <div class="app-shell">
     <!-- Sidebar -->
-    <aside class="sidebar">
+    <aside class="sidebar glass-panel">
       <div class="brand">
-        <div class="brand-icon">DF</div>
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
+            <line x1="12" y1="22" x2="12" y2="15.5"></line>
+            <polyline points="22 8.5 12 15.5 2 8.5"></polyline>
+          </svg>
+        </div>
         <div>
           <h1>DayFlow AI</h1>
-          <span class="subtitle">Office &amp; Personal</span>
+          <span class="subtitle">Spatial Workspace</span>
         </div>
       </div>
 
@@ -25,19 +39,48 @@
       </div>
 
       <nav class="nav-menu">
-        <button class="nav-item active" data-tab="assistant">Assistant &amp; Briefing</button>
-        <button class="nav-item" data-tab="tasks">Tasks &amp; To-Do <span class="badge" id="nav-tasks-count">0</span></button>
-        <button class="nav-item" data-tab="calendar">Calendar &amp; Schedule <span class="badge" id="nav-events-count">0</span></button>
-        <button class="nav-item" data-tab="reminders">Reminders <span class="badge" id="nav-reminders-count">0</span></button>
+        <button class="nav-item active" data-tab="assistant">
+          <span class="nav-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+            Assistant &amp; Briefing
+          </span>
+        </button>
+        <button class="nav-item" data-tab="tasks">
+          <span class="nav-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            Tasks &amp; To-Do
+          </span>
+          <span class="badge" id="nav-tasks-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="calendar">
+          <span class="nav-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            Calendar &amp; Schedule
+          </span>
+          <span class="badge" id="nav-events-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="reminders">
+          <span class="nav-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            Reminders
+          </span>
+          <span class="badge" id="nav-reminders-count">0</span>
+        </button>
       </nav>
 
-      <!-- Focus / Pomodoro Timer -->
+      <!-- Radial Graphic Focus Timer -->
       <div class="focus-card">
         <div class="focus-header">
-          <span>Focus Timer</span>
+          <span>Focus Engine</span>
           <span id="focus-mode-label">25m Focus</span>
         </div>
-        <div class="focus-display" id="focus-display">25:00</div>
+        <div class="focus-ring-wrap">
+          <svg class="focus-ring" viewBox="0 0 120 120">
+            <circle class="ring-track" cx="60" cy="60" r="50"></circle>
+            <circle class="ring-progress" id="focus-ring-progress" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="focus-display" id="focus-display">25:00</div>
+        </div>
         <div class="focus-presets">
           <button class="chip-btn" data-minutes="25">25m</button>
           <button class="chip-btn" data-minutes="15">15m</button>
@@ -63,28 +106,58 @@
           <p id="today-date-label" class="muted"></p>
         </div>
         <div class="topbar-actions">
-          <span class="status-pill" id="ai-mode-pill">Mode: Local Smart Engine</span>
+          <span class="status-pill" id="ai-mode-pill">
+            <span class="live-dot"></span>
+            <span id="ai-mode-text">Mode: Local Smart Engine</span>
+          </span>
           <button class="btn btn-ghost btn-sm" id="notify-perm-btn">Enable Alerts</button>
         </div>
       </header>
 
       <!-- TAB: Assistant & Briefing -->
       <section class="tab-panel active" id="tab-assistant">
-        <div class="briefing-card">
-          <div class="briefing-header">
-            <div>
-              <h3 id="briefing-greeting">Daily Briefing</h3>
-              <p class="muted" id="briefing-meta">Loading your day...</p>
-            </div>
-            <button class="btn btn-ghost btn-sm" id="refresh-briefing-btn">Refresh</button>
+        <!-- 3D Hero + Briefing Card -->
+        <div class="briefing-card glass-panel hero-grid">
+          <div class="hero-orb-panel">
+            <canvas id="ai-orb-canvas" width="160" height="160" aria-label="Interactive 3D AI Core"></canvas>
+            <span class="orb-caption" id="orb-state-label">AI Core Ready</span>
           </div>
-          <div class="stats-row" id="briefing-stats"></div>
-          <pre class="briefing-summary" id="briefing-summary"></pre>
+
+          <div class="hero-briefing-body">
+            <div class="briefing-header">
+              <div>
+                <h3 id="briefing-greeting">Daily Briefing</h3>
+                <p class="muted" id="briefing-meta">Loading your day...</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="refresh-briefing-btn">Refresh</button>
+            </div>
+
+            <div class="stats-row" id="briefing-stats"></div>
+
+            <!-- Visual Workload Meter -->
+            <div class="workload-bar-wrap">
+              <div class="workload-labels">
+                <span>Daily Mix</span>
+                <span id="workload-ratio-label" class="muted">0% completed</span>
+              </div>
+              <div class="workload-track">
+                <div class="workload-seg seg-office" id="seg-office" style="width: 0%"></div>
+                <div class="workload-seg seg-personal" id="seg-personal" style="width: 0%"></div>
+                <div class="workload-seg seg-done" id="seg-done" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <pre class="briefing-summary" id="briefing-summary"></pre>
+          </div>
         </div>
 
-        <div class="chat-card">
+        <!-- Chat Command Center -->
+        <div class="chat-card glass-panel">
           <div class="chat-header">
-            <h3>AI Assistant Chat</h3>
+            <div class="chat-title-group">
+              <h3>Command Canvas</h3>
+              <span class="node-tag">Natural Language → Actions</span>
+            </div>
             <button class="btn btn-ghost btn-sm" id="clear-chat-btn">Clear</button>
           </div>
           <div class="quick-prompts">
@@ -96,7 +169,7 @@
           </div>
           <div class="chat-messages" id="chat-messages"></div>
           <form class="chat-input-row" id="chat-form">
-            <input type="text" id="chat-input" placeholder="Ask DayFlow AI to schedule, remind, add tasks, or plan your day..." autocomplete="off" required />
+            <input type="text" id="chat-input" placeholder="Command DayFlow AI to schedule, remind, add tasks, or plan your day..." autocomplete="off" required />
             <button type="submit" class="btn btn-primary" id="chat-send-btn">Send</button>
           </form>
         </div>
@@ -104,7 +177,7 @@
 
       <!-- TAB: Tasks -->
       <section class="tab-panel" id="tab-tasks">
-        <form class="inline-form card" id="task-form">
+        <form class="inline-form card glass-panel" id="task-form">
           <input type="text" id="task-title" placeholder="New task title..." required />
           <select id="task-category">
             <option value="office">Office</option>
@@ -124,7 +197,7 @@
 
       <!-- TAB: Calendar -->
       <section class="tab-panel" id="tab-calendar">
-        <form class="inline-form card" id="event-form">
+        <form class="inline-form card glass-panel" id="event-form">
           <input type="text" id="event-title" placeholder="Event or time block title..." required />
           <select id="event-category">
             <option value="office">Office</option>
@@ -146,7 +219,7 @@
 
       <!-- TAB: Reminders -->
       <section class="tab-panel" id="tab-reminders">
-        <form class="inline-form card" id="reminder-form">
+        <form class="inline-form card glass-panel" id="reminder-form">
           <input type="text" id="reminder-title" placeholder="Remind me to..." required />
           <select id="reminder-category">
             <option value="personal">Personal</option>
@@ -162,7 +235,7 @@
 
   <!-- Auth Unlock Modal -->
   <div class="modal-backdrop hidden" id="auth-modal">
-    <div class="modal">
+    <div class="modal glass-panel">
       <div class="modal-header">
         <h3>Unlock DayFlow AI</h3>
       </div>
@@ -180,7 +253,7 @@
 
   <!-- Settings Modal -->
   <div class="modal-backdrop hidden" id="settings-modal">
-    <div class="modal">
+    <div class="modal glass-panel">
       <div class="modal-header">
         <h3>Settings &amp; Free Gemini API</h3>
         <button class="btn btn-ghost btn-sm" id="close-settings-btn">Close</button>

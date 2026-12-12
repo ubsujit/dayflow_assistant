@@ -11,6 +11,8 @@ const state = {
   focusDuration: 25 * 60,
   focusTimer: null,
   firedReminders: new Set(),
+  orbThinking: false,
+  orbPulse: 0,
 };
 
 const todayISO = () => {
@@ -71,6 +73,131 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+// ---------- Interactive 3D AI Core Orb (Pure Canvas 3D Projection) ----------
+function init3DOrb() {
+  const canvas = document.getElementById("ai-orb-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  // Fibonacci sphere points
+  const points = [];
+  const count = 88;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (i / (count - 1)) * 2;
+    const radius = Math.sqrt(1 - y * y);
+    const theta = goldenAngle * i;
+    points.push({
+      x: Math.cos(theta) * radius,
+      y,
+      z: Math.sin(theta) * radius,
+    });
+  }
+
+  let rotY = 0;
+  let rotX = 0.25;
+  let pointerX = 0;
+  let pointerY = 0;
+
+  window.addEventListener("mousemove", (e) => {
+    pointerX = (e.clientX / window.innerWidth - 0.5) * 0.6;
+    pointerY = (e.clientY / window.innerHeight - 0.5) * 0.6;
+  });
+
+  function palette() {
+    if (state.category === "office") return { c1: "#0284c7", c2: "#38bdf8", glow: "rgba(2, 132, 199, 0.22)" };
+    if (state.category === "personal") return { c1: "#7c3aed", c2: "#a78bfa", glow: "rgba(124, 58, 237, 0.22)" };
+    return { c1: "#ea4b35", c2: "#ff7a59", glow: "rgba(234, 75, 53, 0.22)" };
+  }
+
+  function frame() {
+    ctx.clearRect(0, 0, w, h);
+    const pal = palette();
+    const speed = state.orbThinking ? 0.045 : 0.011;
+    rotY += speed;
+    rotX += (0.25 + pointerY - rotX) * 0.04;
+    if (state.orbPulse > 0) state.orbPulse = Math.max(0, state.orbPulse - 0.03);
+
+    const scale = 54 + (state.orbThinking ? Math.sin(rotY * 4) * 3.5 : 0) + state.orbPulse * 8;
+
+    // Soft glowing inner core
+    const grad = ctx.createRadialGradient(cx - 10, cy - 10, 6, cx, cy, scale + 14);
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    grad.addColorStop(0.55, pal.glow);
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, scale + 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    const cosY = Math.cos(rotY + pointerX);
+    const sinY = Math.sin(rotY + pointerX);
+    const cosX = Math.cos(rotX);
+    const sinX = Math.sin(rotX);
+
+    const projected = points.map((p) => {
+      const x1 = p.x * cosY - p.z * sinY;
+      const z1 = p.z * cosY + p.x * sinY;
+      const y2 = p.y * cosX - z1 * sinX;
+      const z2 = z1 * cosX + p.y * sinX;
+      const depth = 220 / (220 - z2 * scale);
+      return {
+        x: cx + x1 * scale * depth,
+        y: cy + y2 * scale * depth,
+        z: z2,
+        depth,
+      };
+    });
+
+    // Subtle graphic constellation lines
+    ctx.lineWidth = 0.7;
+    for (let i = 0; i < projected.length; i++) {
+      for (let j = i + 1; j < projected.length; j++) {
+        const dx = projected[i].x - projected[j].x;
+        const dy = projected[i].y - projected[j].y;
+        const dist = dx * dx + dy * dy;
+        if (dist < 420 && projected[i].z > -0.15 && projected[j].z > -0.15) {
+          const alpha = (1 - dist / 420) * 0.28;
+          ctx.strokeStyle = state.category === "office"
+            ? `rgba(2, 132, 199, ${alpha})`
+            : state.category === "personal"
+            ? `rgba(124, 58, 237, ${alpha})`
+            : `rgba(234, 75, 53, ${alpha})`;
+          ctx.beginPath();
+          ctx.moveTo(projected[i].x, projected[i].y);
+          ctx.lineTo(projected[j].x, projected[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Draw sorted 3D nodes
+    projected.sort((a, b) => a.z - b.z);
+    for (const p of projected) {
+      const alpha = Math.max(0.18, (p.z + 1.2) / 2.2);
+      const r = Math.max(1.2, 2.7 * p.depth * (0.65 + (p.z + 1) * 0.25));
+      ctx.fillStyle = p.z > 0.2 ? pal.c1 : pal.c2;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function setOrbState(thinking, label) {
+  state.orbThinking = thinking;
+  const el = document.getElementById("orb-state-label");
+  if (el && label) el.textContent = label;
+}
+
 // ---------- Navigation & Filtering ----------
 function initNav() {
   document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -95,6 +222,8 @@ function initNav() {
       document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.category = btn.dataset.category;
+      document.body.dataset.workspace = state.category;
+      state.orbPulse = 0.8;
       refreshAll();
     });
   });
@@ -115,6 +244,18 @@ async function loadBriefing() {
     <div class="stat-box"><div class="stat-value">${s.today_events}</div><div class="stat-label">Events Today</div></div>
     <div class="stat-box"><div class="stat-value">${s.active_reminders}</div><div class="stat-label">Active Reminders</div></div>
   `;
+
+  // Update visual workload graphic bar
+  const total = s.office_pending + s.personal_pending + s.completed_tasks;
+  const officePct = total ? (s.office_pending / total) * 100 : 0;
+  const personalPct = total ? (s.personal_pending / total) * 100 : 0;
+  const donePct = total ? (s.completed_tasks / total) * 100 : 0;
+  document.getElementById("seg-office").style.width = `${officePct}%`;
+  document.getElementById("seg-personal").style.width = `${personalPct}%`;
+  document.getElementById("seg-done").style.width = `${donePct}%`;
+  document.getElementById("workload-ratio-label").textContent = total
+    ? `${Math.round(donePct)}% completed (${s.office_pending} office · ${s.personal_pending} personal)`
+    : "No tasks yet";
 }
 
 async function loadTasks() {
@@ -129,7 +270,7 @@ async function loadTasks() {
 function renderTasks() {
   const el = document.getElementById("tasks-list");
   if (!state.tasks.length) {
-    el.innerHTML = `<div class="card muted">No tasks yet. Add one above or ask DayFlow AI in chat!</div>`;
+    el.innerHTML = `<div class="card glass-panel muted">No tasks yet. Add one above or command DayFlow AI in chat!</div>`;
     return;
   }
   el.innerHTML = state.tasks
@@ -171,7 +312,7 @@ async function loadEvents() {
 function renderEvents() {
   const el = document.getElementById("events-list");
   if (!state.events.length) {
-    el.innerHTML = `<div class="card muted">No events scheduled for this view.</div>`;
+    el.innerHTML = `<div class="card glass-panel muted">No events scheduled for this view.</div>`;
     return;
   }
   el.innerHTML = state.events
@@ -207,7 +348,7 @@ async function loadReminders() {
 function renderReminders() {
   const el = document.getElementById("reminders-list");
   if (!state.reminders.length) {
-    el.innerHTML = `<div class="card muted">No active reminders.</div>`;
+    el.innerHTML = `<div class="card glass-panel muted">No active reminders.</div>`;
     return;
   }
   el.innerHTML = state.reminders
@@ -273,6 +414,7 @@ function appendChatBubble(role, text, actions = []) {
 // ---------- Mutations ----------
 window.toggleTask = async (id, completed) => {
   await api(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ completed }) });
+  state.orbPulse = 0.7;
   await refreshAll();
 };
 
@@ -305,6 +447,7 @@ async function sendChatMessage(message) {
   const btn = document.getElementById("chat-send-btn");
   btn.disabled = true;
   btn.textContent = "...";
+  setOrbState(true, "Thinking...");
   try {
     const res = await api("/api/chat", {
       method: "POST",
@@ -315,11 +458,14 @@ async function sendChatMessage(message) {
     });
     appendChatBubble("assistant", res.reply, res.actions_taken);
     updateModePill(res.mode);
+    state.orbPulse = 1.0;
+    setOrbState(false, res.actions_taken?.length ? "Action Applied" : "AI Core Ready");
     if (res.actions_taken && res.actions_taken.length) {
       await refreshAll();
     }
   } catch (err) {
     appendChatBubble("assistant", `Error: ${err.message}`);
+    setOrbState(false, "AI Core Ready");
   } finally {
     btn.disabled = false;
     btn.textContent = "Send";
@@ -327,7 +473,8 @@ async function sendChatMessage(message) {
 }
 
 function updateModePill(mode) {
-  const pill = document.getElementById("ai-mode-pill");
+  const pill = document.getElementById("ai-mode-text");
+  if (!pill) return;
   if (mode === "gemini" || state.geminiKey) {
     pill.textContent = "Mode: Gemini AI";
   } else {
@@ -335,11 +482,17 @@ function updateModePill(mode) {
   }
 }
 
-// ---------- Focus Timer ----------
+// ---------- Radial Focus Timer ----------
 function renderFocus() {
   const m = String(Math.floor(state.focusSeconds / 60)).padStart(2, "0");
   const s = String(state.focusSeconds % 60).padStart(2, "0");
   document.getElementById("focus-display").textContent = `${m}:${s}`;
+  const ring = document.getElementById("focus-ring-progress");
+  if (ring) {
+    const circumference = 2 * Math.PI * 50;
+    const progress = state.focusDuration ? state.focusSeconds / state.focusDuration : 1;
+    ring.style.strokeDashoffset = String(circumference * (1 - progress));
+  }
 }
 
 function initFocusTimer() {
@@ -387,6 +540,7 @@ function initFocusTimer() {
     state.focusSeconds = state.focusDuration;
     renderFocus();
   });
+  renderFocus();
 }
 
 // ---------- Reminder Polling ----------
@@ -421,6 +575,7 @@ async function bootstrapData() {
 
 // ---------- Init ----------
 document.addEventListener("DOMContentLoaded", async () => {
+  init3DOrb();
   initNav();
   initFocusTimer();
 
@@ -439,7 +594,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("lock-app-btn").classList.remove("hidden");
   }
   if (state.geminiKey || health.gemini_configured) {
-    document.getElementById("ai-mode-pill").textContent = "Mode: Gemini AI";
+    updateModePill("gemini");
   }
 
   // Auth form
