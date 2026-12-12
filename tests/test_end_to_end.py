@@ -241,5 +241,34 @@ class TestDayFlowEndToEnd(unittest.TestCase):
         self.assertTrue(any(t["title"] == "Lead sprint planning" for t in tasks))
 
 
+
+    def test_07_auth_protection_end_to_end(self):
+        os.environ["APP_ACCESS_KEY"] = "super-secret-pin-123"
+        try:
+            health = self.client.get("/api/health").json()
+            self.assertTrue(health["auth_required"])
+
+            # Unauthenticated request should fail with 401
+            unauth = self.client.get("/api/tasks")
+            self.assertEqual(unauth.status_code, 401)
+
+            # Wrong token should fail with 401
+            wrong = self.client.get("/api/tasks", headers={"Authorization": "Bearer wrong"})
+            self.assertEqual(wrong.status_code, 401)
+
+            # Verify endpoint
+            bad_verify = self.client.post("/api/auth/verify", json={"access_key": "wrong"})
+            self.assertEqual(bad_verify.status_code, 401)
+            ok_verify = self.client.post("/api/auth/verify", json={"access_key": "super-secret-pin-123"})
+            self.assertEqual(ok_verify.status_code, 200)
+            self.assertTrue(ok_verify.json()["authenticated"])
+
+            # Valid Bearer token should succeed
+            authed = self.client.get("/api/tasks", headers={"Authorization": "Bearer super-secret-pin-123"})
+            self.assertEqual(authed.status_code, 200)
+        finally:
+            os.environ.pop("APP_ACCESS_KEY", None)
+
+
 if __name__ == "__main__":
     unittest.main()

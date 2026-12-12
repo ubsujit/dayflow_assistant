@@ -51,6 +51,7 @@
 
       <div class="sidebar-footer">
         <button class="btn btn-ghost btn-full" id="open-settings-btn">Settings &amp; Gemini Key</button>
+        <button class="btn btn-ghost btn-full hidden" id="lock-app-btn">Lock Workspace</button>
       </div>
     </aside>
 
@@ -157,6 +158,24 @@
         <div class="list-container" id="reminders-list"></div>
       </section>
     </main>
+  </div>
+
+  <!-- Auth Unlock Modal -->
+  <div class="modal-backdrop hidden" id="auth-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Unlock DayFlow AI</h3>
+      </div>
+      <form class="modal-body" id="auth-form">
+        <p class="muted">Enter your workspace access key (`APP_ACCESS_KEY`) to continue.</p>
+        <label class="field-label" for="access-key-input">Access Key</label>
+        <input type="password" id="access-key-input" placeholder="Enter access key..." required autocomplete="current-password" />
+        <p class="auth-error hidden" id="auth-error-msg">Invalid access key. Please try again.</p>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary btn-full">Unlock Workspace</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Settings Modal -->

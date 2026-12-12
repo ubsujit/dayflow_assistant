@@ -5,6 +5,8 @@ const state = {
   events: [],
   reminders: [],
   geminiKey: localStorage.getItem("dayflow_gemini_key") || "",
+  accessKey: sessionStorage.getItem("dayflow_access_key") || "",
+  authRequired: false,
   focusSeconds: 25 * 60,
   focusDuration: 25 * 60,
   focusTimer: null,
@@ -28,12 +30,34 @@ function showToast(msg) {
   setTimeout(() => el.remove(), 4200);
 }
 
+function showAuthModal(showError = false) {
+  const modal = document.getElementById("auth-modal");
+  const err = document.getElementById("auth-error-msg");
+  modal.classList.remove("hidden");
+  err.classList.toggle("hidden", !showError);
+  document.getElementById("access-key-input").focus();
+}
+
+function hideAuthModal() {
+  document.getElementById("auth-modal").classList.add("hidden");
+  document.getElementById("auth-error-msg").classList.add("hidden");
+}
+
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (state.geminiKey) {
     headers["X-Gemini-Api-Key"] = state.geminiKey;
   }
+  if (state.accessKey) {
+    headers["Authorization"] = `Bearer ${state.accessKey}`;
+  }
   const res = await fetch(path, { ...options, headers });
+  if (res.status === 401 && path !== "/api/auth/verify") {
+    state.accessKey = "";
+    sessionStorage.removeItem("dayflow_access_key");
+    showAuthModal(false);
+    throw new Error("Authentication required");
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || "Request failed");
@@ -385,6 +409,16 @@ async function refreshAll() {
   await Promise.all([loadBriefing(), loadTasks(), loadEvents(), loadReminders()]);
 }
 
+async function bootstrapData() {
+  try {
+    await Promise.all([refreshAll(), loadChatHistory()]);
+  } catch (err) {
+    if (err.message !== "Authentication required") {
+      showToast(err.message);
+    }
+  }
+}
+
 // ---------- Init ----------
 document.addEventListener("DOMContentLoaded", async () => {
   initNav();
@@ -399,10 +433,39 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("event-date").value = todayISO();
   document.getElementById("task-due-date").value = todayISO();
 
-  const health = await api("/api/health").catch(() => ({ gemini_configured: false }));
+  const health = await api("/api/health").catch(() => ({ gemini_configured: false, auth_required: false }));
+  state.authRequired = Boolean(health.auth_required);
+  if (state.authRequired) {
+    document.getElementById("lock-app-btn").classList.remove("hidden");
+  }
   if (state.geminiKey || health.gemini_configured) {
     document.getElementById("ai-mode-pill").textContent = "Mode: Gemini AI";
   }
+
+  // Auth form
+  document.getElementById("auth-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const key = document.getElementById("access-key-input").value.trim();
+    try {
+      await api("/api/auth/verify", {
+        method: "POST",
+        body: JSON.stringify({ access_key: key }),
+      });
+      state.accessKey = key;
+      sessionStorage.setItem("dayflow_access_key", key);
+      document.getElementById("access-key-input").value = "";
+      hideAuthModal();
+      await bootstrapData();
+    } catch (_) {
+      showAuthModal(true);
+    }
+  });
+
+  document.getElementById("lock-app-btn").addEventListener("click", () => {
+    state.accessKey = "";
+    sessionStorage.removeItem("dayflow_access_key");
+    showAuthModal(false);
+  });
 
   // Forms
   document.getElementById("chat-form").addEventListener("submit", async (e) => {
@@ -524,6 +587,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     showToast("Gemini API key removed");
   });
 
-  await Promise.all([refreshAll(), loadChatHistory()]);
+  if (state.authRequired && !state.accessKey) {
+    showAuthModal(false);
+  } else {
+    await bootstrapData();
+  }
   setInterval(checkDueReminders, 15000);
 });
