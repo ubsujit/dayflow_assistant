@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayFlow AI — Office & Personal Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">DF</div>
+        <div>
+          <h1>DayFlow AI</h1>
+          <span class="subtitle">Office &amp; Personal</span>
+        </div>
+      </div>
+
+      <div class="workspace-filter" role="group" aria-label="Workspace filter">
+        <button class="filter-btn active" data-category="all">All</button>
+        <button class="filter-btn" data-category="office">Office</button>
+        <button class="filter-btn" data-category="personal">Personal</button>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="assistant">Assistant &amp; Briefing</button>
+        <button class="nav-item" data-tab="tasks">Tasks &amp; To-Do <span class="badge" id="nav-tasks-count">0</span></button>
+        <button class="nav-item" data-tab="calendar">Calendar &amp; Schedule <span class="badge" id="nav-events-count">0</span></button>
+        <button class="nav-item" data-tab="reminders">Reminders <span class="badge" id="nav-reminders-count">0</span></button>
+      </nav>
+
+      <!-- Focus / Pomodoro Timer -->
+      <div class="focus-card">
+        <div class="focus-header">
+          <span>Focus Timer</span>
+          <span id="focus-mode-label">25m Focus</span>
+        </div>
+        <div class="focus-display" id="focus-display">25:00</div>
+        <div class="focus-presets">
+          <button class="chip-btn" data-minutes="25">25m</button>
+          <button class="chip-btn" data-minutes="15">15m</button>
+          <button class="chip-btn" data-minutes="5">5m</button>
+        </div>
+        <div class="focus-controls">
+          <button class="btn btn-primary btn-sm" id="focus-toggle">Start</button>
+          <button class="btn btn-ghost btn-sm" id="focus-reset">Reset</button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-ghost btn-full" id="open-settings-btn">Settings &amp; Gemini Key</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Assistant &amp; Daily Briefing</h2>
+          <p id="today-date-label" class="muted"></p>
+        </div>
+        <div class="topbar-actions">
+          <span class="status-pill" id="ai-mode-pill">Mode: Local Smart Engine</span>
+          <button class="btn btn-ghost btn-sm" id="notify-perm-btn">Enable Alerts</button>
+        </div>
+      </header>
+
+      <!-- TAB: Assistant & Briefing -->
+      <section class="tab-panel active" id="tab-assistant">
+        <div class="briefing-card">
+          <div class="briefing-header">
+            <div>
+              <h3 id="briefing-greeting">Daily Briefing</h3>
+              <p class="muted" id="briefing-meta">Loading your day...</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="refresh-briefing-btn">Refresh</button>
+          </div>
+          <div class="stats-row" id="briefing-stats"></div>
+          <pre class="briefing-summary" id="briefing-summary"></pre>
+        </div>
+
+        <div class="chat-card">
+          <div class="chat-header">
+            <h3>AI Assistant Chat</h3>
+            <button class="btn btn-ghost btn-sm" id="clear-chat-btn">Clear</button>
+          </div>
+          <div class="quick-prompts">
+            <button class="chip-btn quick-prompt" data-prompt="Give me my daily briefing">Daily briefing</button>
+            <button class="chip-btn quick-prompt" data-prompt="Add an office task to prepare weekly status report tomorrow high priority">+ Office task</button>
+            <button class="chip-btn quick-prompt" data-prompt="Schedule a personal workout today from 18:00 to 19:00">+ Personal event</button>
+            <button class="chip-btn quick-prompt" data-prompt="Remind me to drink water at 16:00 today">+ Reminder</button>
+            <button class="chip-btn quick-prompt" data-prompt="What should I focus on next?">What's next?</button>
+          </div>
+          <div class="chat-messages" id="chat-messages"></div>
+          <form class="chat-input-row" id="chat-form">
+            <input type="text" id="chat-input" placeholder="Ask DayFlow AI to schedule, remind, add tasks, or plan your day..." autocomplete="off" required />
+            <button type="submit" class="btn btn-primary" id="chat-send-btn">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB: Tasks -->
+      <section class="tab-panel" id="tab-tasks">
+        <form class="inline-form card" id="task-form">
+          <input type="text" id="task-title" placeholder="New task title..." required />
+          <select id="task-category">
+            <option value="office">Office</option>
+            <option value="personal">Personal</option>
+          </select>
+          <select id="task-priority">
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <input type="date" id="task-due-date" />
+          <input type="number" id="task-minutes" min="5" max="480" value="30" title="Estimated minutes" />
+          <button type="submit" class="btn btn-primary">Add Task</button>
+        </form>
+        <div class="list-container" id="tasks-list"></div>
+      </section>
+
+      <!-- TAB: Calendar -->
+      <section class="tab-panel" id="tab-calendar">
+        <form class="inline-form card" id="event-form">
+          <input type="text" id="event-title" placeholder="Event or time block title..." required />
+          <select id="event-category">
+            <option value="office">Office</option>
+            <option value="personal">Personal</option>
+          </select>
+          <input type="date" id="event-date" required />
+          <input type="time" id="event-start" value="10:00" required />
+          <input type="time" id="event-end" value="11:00" required />
+          <input type="text" id="event-location" placeholder="Location / link (optional)" />
+          <button type="submit" class="btn btn-primary">Schedule</button>
+        </form>
+        <div class="calendar-toolbar">
+          <label for="calendar-filter-date">View Date:</label>
+          <input type="date" id="calendar-filter-date" />
+          <button class="btn btn-ghost btn-sm" id="calendar-show-all">Show All Dates</button>
+        </div>
+        <div class="list-container" id="events-list"></div>
+      </section>
+
+      <!-- TAB: Reminders -->
+      <section class="tab-panel" id="tab-reminders">
+        <form class="inline-form card" id="reminder-form">
+          <input type="text" id="reminder-title" placeholder="Remind me to..." required />
+          <select id="reminder-category">
+            <option value="personal">Personal</option>
+            <option value="office">Office</option>
+          </select>
+          <input type="datetime-local" id="reminder-at" required />
+          <button type="submit" class="btn btn-primary">Set Reminder</button>
+        </form>
+        <div class="list-container" id="reminders-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="settings-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Settings &amp; Free Gemini API</h3>
+        <button class="btn btn-ghost btn-sm" id="close-settings-btn">Close</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">
+          Get a free Gemini API key from Google AI Studio (aistudio.google.com).
+          Your key is saved locally in your browser and sent only to your backend.
+        </p>
+        <label class="field-label" for="gemini-key-input">Gemini API Key (optional)</label>
+        <input type="password" id="gemini-key-input" placeholder="AIza..." />
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="save-settings-btn">Save Key</button>
+          <button class="btn btn-ghost" id="clear-key-btn">Remove Key</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
