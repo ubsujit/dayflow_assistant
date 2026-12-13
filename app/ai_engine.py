@@ -420,14 +420,19 @@ async def process_chat(
         f"Active reminders: {json.dumps(reminders)}\n"
     )
 
-    payload = {
-        "system_instruction": {"parts": [{"text": system_prompt}]},
-        "contents": [{"role": "user", "parts": [{"text": message}]}],
-        "generationConfig": {
+    def _build_payload(model_id: str) -> Dict[str, Any]:
+        gen_cfg: Dict[str, Any] = {
             "temperature": 0.3,
             "responseMimeType": "application/json",
-        },
-    }
+            "maxOutputTokens": 600,
+        }
+        if "2.5" in model_id:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+        return {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": message}]}],
+            "generationConfig": gen_cfg,
+        }
 
     model_name = (os.environ.get("GEMINI_MODEL") or "").strip() or GEMINI_MODEL or "gemini-2.5-flash"
     models_to_try = [model_name]
@@ -436,13 +441,13 @@ async def process_chat(
 
     try:
         body = None
-        async with httpx.AsyncClient(timeout=25.0) as client:
+        async with httpx.AsyncClient(timeout=18.0) as client:
             for idx, m in enumerate(models_to_try):
                 url = GEMINI_ENDPOINT.format(model=m)
                 resp = await client.post(
                     url,
                     headers={"x-goog-api-key": effective_key, "Content-Type": "application/json"},
-                    json=payload,
+                    json=_build_payload(m),
                 )
                 if resp.status_code == 404 and idx < len(models_to_try) - 1:
                     continue
